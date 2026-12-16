@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Evaluasi Rapat T1 - Inspeksi Billet GP</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+:root{--navy:#102b46;--blue:#1769aa;--cyan:#22a6b3;--bg:#f2f5f9;--line:#d8e0e8;--text:#182433;--muted:#68788a;--green:#16845b;--red:#c44747;--amber:#b7791f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.45 Arial,sans-serif;color:var(--text)}
+header{background:linear-gradient(110deg,#102b46,#1d527b);color:white;padding:22px 26px}
+header h1{font-size:21px;margin:0 0 5px;letter-spacing:.3px}header p{margin:0;color:#d6e5f2}
+main{max-width:1800px;margin:auto;padding:20px}
+.toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;background:white;border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:17px}
+button,.filelabel{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:white;font-weight:700;cursor:pointer;font-size:13px}
+button.secondary,.filelabel.secondary{background:#e8eff6;color:#23445f}button.dark{background:var(--navy)}button:hover,.filelabel:hover{filter:brightness(.95)}
+.status{margin-left:auto;color:var(--muted);font-size:12px}.status strong{color:var(--green)}
+input[type=file]{display:none}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:13px;margin-bottom:17px}
+.card{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 8px #1c35500a}
+.card .k{color:var(--muted);font-size:12px}.card .v{font-size:25px;font-weight:800;margin-top:6px;color:var(--navy)}.card .sub{font-size:11px;color:var(--muted);margin-top:4px}
+.charts{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-bottom:18px}.chartbox{background:white;border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.chartbox h3{margin:0 0 12px;font-size:14px;color:var(--navy)}.canvaswrap{height:260px;position:relative}
+.section{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid var(--line)}.sectionhead h2{font-size:16px;margin:0;color:var(--navy)}.sectionhead small{color:var(--muted)}
+.tablewrap{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%;min-width:1450px;font-family:Arial,sans-serif;font-size:12px;text-align:center}
+th,td{border:1px solid #687887;padding:8px 7px;white-space:nowrap}
+thead th{background:#eaf0f5;color:#142b40;font-weight:700}
+thead tr:first-child th{background:#dce7f0}
+tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:#edf6fc}
+td.name{text-align:left;white-space:normal;min-width:155px;font-weight:600}td.reason{min-width:190px;white-space:normal;text-align:left}
+.trend-up{color:var(--green);font-weight:bold}.trend-down{color:var(--red);font-weight:bold}.trend-flat{color:var(--amber);font-weight:bold}
+.empty{padding:38px;text-align:center;color:var(--muted)}
+footer{color:var(--muted);font-size:11px;text-align:center;padding:12px}
+@media(max-width:900px){main{padding:12px}.cards{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}.status{width:100%;margin:3px 0 0}}
+@media(max-width:480px){header{padding:18px 14px}header h1{font-size:17px}.cards{gap:8px}.card{padding:12px}.card .v{font-size:21px}}
+</style>
+</head>
+<body>
+<header><h1>PAPAN PELAPORAN EVALUASI RAPAT T1 INSPEKSI BILLET - GP</h1><p>Dashboard monitoring indikator • Shift A / B / C • Pembaruan data Excel lokal</p></header>
+<main>
+<div class="toolbar">
+<label class="filelabel" for="fileInput">⬆ Impor Excel / CSV</label><input id="fileInput" type="file" accept=".xlsx,.xls,.csv">
+<button id="folderBtn" class="dark">Pilih Folder Drive D / E</button>
+<button id="refreshBtn" class="secondary">↻ Periksa pembaruan</button>
+<button id="templateBtn" class="secondary">Unduh Template Excel</button>
+<button id="exportBtn" class="secondary">Ekspor Data Excel</button>
+<span class="status" id="status">Belum ada file data • Menampilkan contoh</span>
+</div>
+<div class="cards">
+ <div class="card"><div class="k">Jumlah indikator</div><div class="v" id="kpiIndicators">6</div><div class="sub">Kelompok pemantauan</div></div>
+ <div class="card"><div class="k">Total baris shift</div><div class="v" id="kpiRows">18</div><div class="sub">Shift A, B, dan C</div></div>
+ <div class="card"><div class="k">Indikator sesuai target</div><div class="v" id="kpiAchieve">—</div><div class="sub">Berdasarkan nilai bulan ini</div></div>
+ <div class="card"><div class="k">Pembaruan terakhir</div><div class="v" style="font-size:16px" id="kpiUpdated">—</div><div class="sub">Waktu data dimuat</div></div>
+</div>
+<div class="charts">
+ <div class="chartbox"><h3>Perkembangan nilai bulan ini per indikator</h3><div class="canvaswrap"><canvas id="indicatorChart"></canvas></div></div>
+ <div class="chartbox"><h3>Perbandingan kinerja per shift</h3><div class="canvaswrap"><canvas id="shiftChart"></canvas></div></div>
+</div>
+<section class="section">
+ <div class="sectionhead"><div><h2>Tabel Papan Pelaporan</h2><small>Format kolom mengikuti papan pelaporan pada gambar</small></div><small id="rowCount">18 baris</small></div>
+ <div class="tablewrap" id="tableArea"></div>
+</section>
+<footer>Dashboard berjalan di browser komputer. File tetap tersimpan di komputer Anda; aplikasi tidak mengirim data ke server.</footer>
+</main>
+<script>
+const fields=['No','Nama Indikator','Shift','Nilai Standar','Satuan','Periode Statistik','Sep','Okt','Nov','Desember','M1','M2','M3','M4','8','9','10','11','12','13','14','Tren','Alasan/Langkah'];
+const indicators=[
+ ['Pelanggaran','≤0','Kali','Harian'],
+ ['Tepat Waktu Pelaporan Abnormal Kualitas','100%','Kasus','Harian'],
+ ['Tingkat Kehadiran','98.50%','Persen','Harian'],
+ ['Penerimaan Stokfile','> 45%','Persen','Harian'],
+ ['Ekspor','>75','Batang','Harian'],
+ ['Billet Balok','>280','Batang','Harian']
+];
+function blankRows(){return indicators.flatMap((it,i)=>['A','B','C'].map((s,j)=>({No:i+1,'Nama Indikator':it[0],Shift:s,'Nilai Standar':it[1],Satuan:it[2],'Periode Statistik':it[3],Sep:'',Okt:'',Nov:'',Desember:'',M1:'',M2:'',M3:'',M4:'',8:'',9:'',10:'',11:'',12:'',13:'',14:'',Tren:'—','Alasan/Langkah':''})))}
+let rows=blankRows(), chart1=null,chart2=null,dirHandle=null,lastFileName='',lastModified=0;
+const sample=[
+[0,0,0,0,'/','/','/','/',0,0,0,0,0,0,0],
+[0,0,0,0,'/','/','/','/',0,0,0,0,0,0,0],
+[1,0,1,1,'100%','100%','100%','/',0,0,0,0,0,0,0],
+['100%','100%','100%','100%','100%','100%','100%','/','100%','100%','100%','100%','100%','100%','100%'],
+['100%','100%','100%','100%','100%','100%','100%','/','100%','100%','100%','100%','100%','100%','100%'],
+['100%','100%','100%','100%','100%','100%','100%','/','100%','100%','100%','100%','100%','100%','100%'],
+['98.35%','99.76%','99.75%','98.51%','97.60%','96.52%','/','/','90.91%','off','100.00%','100.00%','100.00%','100.00%','100.00%'],
+['98.89%','100.00%','99.76%','98.14%','98.33%','94.53%','/','/','92.31%','92.31%','91.67%','90.91%','100.00%','100.00%','100.00%'],
+['98.82%','96.47%','98.75%','96.41%','98.57%','95.41%','/','/','92.31%','93.75%','92.31%','100.00%','100.00%','100.00%','92.86%'],
+['','','','','','', '44%','/','23.13%','off','55.75%','39.72%','56.69%','39.08%','46.67%'],
+['','','','','','', '35%','/','73.68%','41.49%','34.51%','38.17%','76.53%','35.88%','33.58%'],
+['','','','','','', '42%','/','33.71%','58.91%','48.89%','44.85%','27.36%','33.33%','50.88%'],
+[774,756,556,166,33,61,81,'/',0,'off',0,1,60,38,43],
+[970,796,522,184,71,50,63,'/',0,6,0,0,43,31,32],
+[871,740,416,205,123,46,42,'/',0,0,0,14,32,42,0],
+[4449,6914,3607,918,143,189,586,'/',0,'off',0,15,4,242,344],
+[4017,7443,3283,651,0,181,470,'/',90,0,0,8,40,314,156],
+[4024,6816,3790,666,0,223,443,'/',55,0,0,0,3,241,202]
+];
+rows.forEach((r,i)=>{let a=sample[i];['Sep','Okt','Nov','Desember','M1','M2','M3','M4','8','9','10','11','12','13','14'].forEach((k,j)=>r[k]=a[j]);r.Tren=i===10?'Turun':'Naik'});
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ document.getElementById('kpiIndicators').textContent=new Set(rows.map(r=>r['Nama Indikator'])).size;
+ document.getElementById('kpiRows').textContent=rows.length;
+ document.getElementById('rowCount').textContent=rows.length+' baris';
+ document.getElementById('kpiUpdated').textContent=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+ let groups=[...new Set(rows.map(r=>r['Nama Indikator']))],ach=0;
+ groups.forEach(g=>{let rr=rows.filter(r=>r['Nama Indikator']===g);if(rr.some(r=>targetMet(r)))ach++});
+ document.getElementById('kpiAchieve').textContent=ach+'/'+groups.length;
+ let html='<table><thead><tr><th rowspan="2">No</th><th rowspan="2">Nama Indikator</th><th rowspan="2">Shift</th><th colspan="2">Target</th><th rowspan="2">Periode Statistik</th><th colspan="3">Data Tiga Bulan Sebelumnya</th><th rowspan="2">Bulan ini<br>Desember</th><th colspan="4">Data Mingguan Bulan ini</th><th colspan="7">Data 7 Hari Terakhir</th><th rowspan="2">Tren</th><th rowspan="2">Penyebab dan tindakan perbaikan</th></tr><tr><th>Nilai Standar</th><th>Satuan</th><th>Sep</th><th>Okt</th><th>Nov</th><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th></tr></thead><tbody>';
+ rows.forEach((r,i)=>{html+='<tr><td>'+esc(r.No||i+1)+'</td><td class="name">'+esc(r['Nama Indikator'])+'</td><td>'+esc(r.Shift)+'</td><td>'+esc(r['Nilai Standar'])+'</td><td>'+esc(r.Satuan)+'</td><td>'+esc(r['Periode Statistik'])+'</td>'+['Sep','Okt','Nov','Desember','M1','M2','M3','M4',8,9,10,11,12,13,14].map(k=>'<td>'+esc(r[k])+'</td>').join('')+'<td class="'+(String(r.Tren).toLowerCase()==='naik'?'trend-up':String(r.Tren).toLowerCase()==='turun'?'trend-down':'trend-flat')+'">'+esc(r.Tren)+'</td><td class="reason">'+esc(r['Alasan/Langkah'])+'</td></tr>'});
+ html+='</tbody></table>';document.getElementById('tableArea').innerHTML=html;drawCharts();
+}
+function num(v){if(v===null||v===undefined||v===''||v==='/'||String(v).toLowerCase()==='off')return null;let n=parseFloat(String(v).replace('%','').replace(',','.'));return Number.isFinite(n)?n:null}
+function targetMet(r){let v=num(r.Desember),t=String(r['Nilai Standar']||'');if(v===null)return false;if(t.includes('≤'))return v<=0;if(t.includes('>'))return v>parseFloat(t.replace(/[^\d.]/g,''));if(t.includes('%'))return v>=parseFloat(t);return false}
+function drawCharts(){
+ let names=[...new Set(rows.map(r=>r['Nama Indikator']))], vals=names.map(n=>{let a=rows.filter(r=>r['Nama Indikator']===n).map(r=>num(r.Desember)).filter(v=>v!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0});
+ let shifts=['A','B','C'],sv=shifts.map(s=>{let a=rows.filter(r=>r.Shift===s).map(r=>num(r.Desember)).filter(v=>v!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0});
+ if(chart1)chart1.destroy();if(chart2)chart2.destroy();
+ chart1=new Chart(document.getElementById('indicatorChart'),{type:'bar',data:{labels:names,datasets:[{label:'Rata-rata nilai bulan ini',data:vals,backgroundColor:'#2385bd',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true},x:{ticks:{maxRotation:35,minRotation:15}}}}});
+ chart2=new Chart(document.getElementById('shiftChart'),{type:'bar',data:{labels:shifts,datasets:[{label:'Rata-rata nilai bulan ini',data:sv,backgroundColor:['#1769aa','#22a6b3','#54a878'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+}
+function normalize(data){
+ const map={};data.forEach(o=>{let clean={};Object.keys(o).forEach(k=>clean[String(k).trim()]=o[k]);let name=clean['Nama Indikator']||clean['Nama indikator']||clean.Indikator;if(!name)return;let r={};fields.forEach(f=>r[f]=clean[f]??'');r['Nama Indikator']=name;r.No=r.No||indicators.findIndex(x=>x[0]===name)+1;rows.push(r)});
+ if(rows.length===0)throw Error('Tidak ada baris data yang valid.');
+}
+async function loadFile(file){
+ if(!window.XLSX)throw Error('Pustaka Excel belum termuat. Sambungkan internet lalu muat ulang aplikasi.');
+ let wb;if(file.name.toLowerCase().endsWith('.csv')){let txt=await file.text();wb=XLSX.read(txt,{type:'string'})}else{let buf=await file.arrayBuffer();wb=XLSX.read(buf,{type:'array'})}
+ let sheet=wb.Sheets['Data']||wb.Sheets[wb.SheetNames[0]],data=XLSX.utils.sheet_to_json(sheet,{defval:''});
+ if(!data.length)throw Error('Sheet kosong. Gunakan sheet bernama Data dan template aplikasi.');
+ rows=[];normalize(data);lastFileName=file.name;lastModified=file.lastModified||Date.now();render();
+ document.getElementById('status').innerHTML='<strong>Data aktif: '+esc(file.name)+'</strong>';
+}
+document.getElementById('fileInput').addEventListener('change',async e=>{try{await loadFile(e.target.files[0])}catch(err){alert(err.message)}e.target.value=''});
+document.getElementById('folderBtn').onclick=async()=>{try{if(!window.showDirectoryPicker){alert('Fitur pilih folder otomatis memerlukan Chrome atau Edge versi terbaru di komputer. Gunakan Impor Excel/CSV sebagai alternatif.');return}dirHandle=await window.showDirectoryPicker({mode:'read'});await refreshFolder();if(window.folderTimer)clearInterval(window.folderTimer);window.folderTimer=setInterval(refreshFolder,4000);document.getElementById('status').innerHTML='<strong>Memantau folder • pemeriksaan setiap 4 detik</strong>'}catch(e){if(e.name!=='AbortError')alert('Folder tidak dapat dibuka: '+e.message)}};
+async function refreshFolder(){if(!dirHandle)return;try{let candidates=[];for await(const [name,h] of dirHandle.entries()){if(h.kind==='file'&&/\.(xlsx|xls|csv)$/i.test(name)){let f=await h.getFile();if(name!=='~$'+name)candidates.push({h,f})}}if(!candidates.length)return;candidates.sort((a,b)=>b.f.lastModified-a.f.lastModified);let newest=candidates[0];if(newest.f.name!==lastFileName||newest.f.lastModified!==lastModified){await loadFile(newest.f);document.getElementById('status').innerHTML='<strong>Otomatis diperbarui: '+esc(newest.f.name)+'</strong>'}}catch(e){document.getElementById('status').textContent='Izin folder perlu diberikan kembali atau folder tidak dapat dibaca.'}}
+document.getElementById('refreshBtn').onclick=()=>refreshFolder();
+document.getElementById('templateBtn').onclick=()=>downloadTemplate();
+function downloadTemplate(){let wb=XLSX.utils.book_new();let ws=XLSX.utils.json_to_sheet(blankRows(),{header:fields});XLSX.utils.book_append_sheet(wb,ws,'Data');XLSX.writeFile(wb,'Template_Data_Inspeksi_Billet.xlsx')}
+document.getElementById('exportBtn').onclick=()=>{let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows,{header:fields}),'Data');XLSX.writeFile(wb,'Laporan_Inspeksi_Billet.xlsx')};
+render();
+</script></body></html>
